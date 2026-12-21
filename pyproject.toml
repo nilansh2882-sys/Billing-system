@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "billing-system-desktop"
+version = "1.0.0"
+description = "Local-first Tkinter billing application"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+billing-system = "billing_app.ui:run"
+
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1", "xlrd>=2.0"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.setuptools]
+packages = ["billing_app"]
