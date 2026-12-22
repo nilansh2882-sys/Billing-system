@@ -1,8 +1,8 @@
-"""Compatibility launcher. Run with: python "billing system.py"."""
+"""Launch the local browser-based billing workspace."""
 
 from __future__ import annotations
 
-from billing_app.ui import run
+from billing_app.web import run
 
 
 if __name__ == "__main__":

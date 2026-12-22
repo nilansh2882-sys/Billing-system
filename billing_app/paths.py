@@ -8,6 +8,9 @@ from pathlib import Path
 
 
 def data_directory() -> Path:
+    configured = os.environ.get("BILLING_DATA_DIR")
+    if configured:
+        return Path(configured).expanduser()
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         return Path(base) / "BillingSystem"

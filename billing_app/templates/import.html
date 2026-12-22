@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Catalog · Billing{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">PRODUCT CATALOG</p><h1>Import products</h1><p class="muted">Review the file before changing your local catalog.</p></div></section>
+<section class="card import-card">
+  <form method="post" action="{{ url_for('catalog_import') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="upload-zone" for="catalog-file"><span class="upload-icon">↑</span><strong>Choose a catalog file</strong><small>CSV is built in. Excel formats need the optional Excel add-on.</small><input id="catalog-file" type="file" name="catalog" accept=".csv,.xlsx,.xls" required></label>
+    <div class="import-guidance"><h2>Expected columns</h2><p>Use <code>Category</code>, <code>Product</code>, and <code>Price</code> headers in any order. Headerless three-column CSV files are supported too.</p><div class="format-pills"><span>CSV</span><span>XLSX</span><span>XLS</span></div></div>
+    <button class="button button-primary" type="submit">Review import <span aria-hidden="true">→</span></button>
+  </form>
+</section>
+{% endblock %}

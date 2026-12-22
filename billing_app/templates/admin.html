@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Shop access · Admin{% endblock %}
+{% block content %}
+<section class="page-heading admin-heading"><div><p class="eyebrow">ADMINISTRATOR</p><h1>Shop access</h1><p class="muted">Manage retail shop keys and account status. Shop invoices and catalogs are held separately.</p></div><span class="admin-status"><i></i> Access control</span></section>
+
+{% if issued_key %}
+<section class="key-issued card" aria-live="polite">
+  <div class="key-issued-icon">✓</div><div class="key-issued-copy"><p class="eyebrow">PRIVATE KEY · SHOWN ONCE</p><h2>Copy this key and send it to the shop owner</h2><p>It is stored as a one-way hash. You cannot view it again. Rotate it if it is lost.</p><div class="issued-key-row"><code id="issued-key">{{ issued_key }}</code><button class="button button-secondary" type="button" id="copy-key">Copy key</button></div></div>
+</section>
+{% endif %}
+
+<section class="admin-grid">
+  <section class="card admin-create-card">
+    <div class="card-heading"><div><p class="eyebrow">NEW TENANT</p><h2>Activate a shop</h2></div><span class="section-number">01</span></div>
+    <p class="admin-card-copy">Each shop receives its own database and a unique key. The key is only displayed once.</p>
+    <form method="post" action="{{ url_for('create_shop') }}" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label><span>Shop name</span><input name="shop_name" maxlength="120" placeholder="e.g. Green Market Hardware" required></label>
+      {% if legacy_available %}<label class="check-row"><input type="checkbox" name="import_legacy" value="yes"><span><strong>Assign existing local billing data to this shop</strong><small>Copies the current local catalog and invoice history into this tenant. Admin will not have invoice access.</small></span></label>{% endif %}
+      <button class="button button-primary button-wide" type="submit">Create shop and issue key <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+
+  <section class="card admin-password-card">
+    <div class="card-heading"><div><p class="eyebrow">ADMIN ACCOUNT</p><h2>Change password</h2></div><span class="section-number">02</span></div>
+    <p class="admin-card-copy">Use a password with at least 12 characters. Shop keys do not grant admin access.</p>
+    <form method="post" action="{{ url_for('change_admin_password') }}" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label><span>Current password</span><input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label><span>New password</span><input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label>
+      <label><span>Confirm new password</span><input type="password" name="confirm_password" autocomplete="new-password" minlength="12" required></label>
+      <button class="button button-quiet" type="submit">Update admin password</button>
+    </form>
+  </section>
+</section>
+
+<section class="card shop-registry-card">
+  <div class="card-heading"><div><p class="eyebrow">TENANT REGISTRY</p><h2>Retail shops <span class="count-pill">{{ shops|length }}</span></h2></div></div>
+  {% if shops %}<div class="table-wrap"><table class="data-table shop-table"><thead><tr><th>Shop</th><th>Key prefix</th><th>Status</th><th>Created</th><th>Last login</th><th>Manage</th></tr></thead><tbody>
+    {% for shop in shops %}<tr><td class="strong">{{ shop.name }}</td><td><code class="key-prefix">{{ shop.key_prefix }}</code></td><td><span class="status-pill {{ shop.status }}"><i></i>{{ shop.status|title }}</span></td><td>{{ shop.created_at|pretty_date }}</td><td>{{ shop.last_login|pretty_date if shop.last_login else 'Never' }}</td><td><div class="shop-actions"><form method="post" action="{{ url_for('rotate_shop_key', shop_id=shop.id) }}" data-confirm="Rotate the key for {{ shop.name }}? Their current key and signed-in sessions will stop working."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-small" type="submit">{% if shop.status == 'revoked' %}Reactivate{% else %}Rotate{% endif %}</button></form>{% if shop.status == 'active' %}<form method="post" action="{{ url_for('revoke_shop_key', shop_id=shop.id) }}" data-confirm="Revoke access for {{ shop.name }} now?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-small danger-button" type="submit">Revoke</button></form>{% endif %}</div></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state compact"><span class="empty-icon">⌂</span><strong>No shops activated yet</strong><p>Create a shop to issue its first login key.</p></div>{% endif %}
+  <p class="registry-note">The admin panel stores shop names, key hashes, status, and login timestamps. It does not query tenant invoices or catalogs.</p>
+</section>
+{% endblock %}

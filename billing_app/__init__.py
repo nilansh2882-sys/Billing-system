@@ -1,4 +1,4 @@
-"""Local desktop billing application."""
+"""Local browser-based billing application."""
 
 from .models import BillingSettings, CartLine, Invoice, InvoiceLine, Product
 from .services import BillingService, CatalogImportService, InvoiceExportService

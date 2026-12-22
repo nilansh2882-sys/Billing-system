@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Review catalog import · Billing{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">IMPORT REVIEW</p><h1>Check catalog changes</h1><p class="muted">{{ preview.source }} · Nothing changes until you confirm.</p></div><a href="{{ url_for('catalog_import') }}" class="button button-quiet">Choose another file</a></section>
+<section class="card import-review-card">
+  <div class="import-summary"><div><strong>{{ preview.entries|length }}</strong><span>valid products</span></div><div class="{% if preview.issues %}issue-count{% endif %}"><strong>{{ preview.issues|length }}</strong><span>rows to skip</span></div></div>
+  {% if preview.entries %}<div class="table-wrap"><table class="data-table"><thead><tr><th>Category</th><th>Product</th><th class="number-cell">Price</th></tr></thead><tbody>{% for item in preview.entries[:100] %}<tr><td>{{ item.category|title }}</td><td class="strong">{{ item.name }}</td><td class="number-cell">{{ item.unit_price|money(settings.currency) }}</td></tr>{% endfor %}</tbody></table>{% if preview.entries|length > 100 %}<p class="table-footnote">Showing first 100 of {{ preview.entries|length }} valid rows.</p>{% endif %}</div>{% else %}<div class="empty-state compact"><strong>No valid products found</strong><p>Correct the file and upload it again.</p></div>{% endif %}
+  {% if preview.issues %}<details class="issue-details"><summary>Review {{ preview.issues|length }} row issue(s)</summary><ul>{% for issue in preview.issues[:100] %}<li><strong>Row {{ issue.row_number }}:</strong> {{ issue.message }}</li>{% endfor %}</ul>{% if preview.issues|length > 100 %}<p>Showing the first 100 issues.</p>{% endif %}</details>{% endif %}
+  <div class="import-confirm-row">
+    <form method="post" action="{{ url_for('catalog_import_cancel') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-quiet" type="submit">Cancel import</button></form>
+    {% if preview.entries %}<form method="post" action="{{ url_for('catalog_import_confirm') }}" class="confirm-import-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="token" value="{{ token }}"><label class="field-label" for="import-mode">Apply as</label><select id="import-mode" name="mode"><option value="merge">Merge · keep other products</option><option value="replace">Replace · use this file only</option></select><button class="button button-primary" type="submit" data-confirm="Apply these catalog changes?">Apply import</button></form>{% endif %}
+  </div>
+</section>
+{% endblock %}

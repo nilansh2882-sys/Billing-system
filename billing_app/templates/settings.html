@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Settings · Billing{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">PREFERENCES</p><h1>Billing settings</h1><p class="muted">These values apply to new invoices. Saved invoices keep their original details.</p></div></section>
+<section class="card settings-card">
+  <form method="post" action="{{ url_for('settings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="section-title"><span class="section-number">01</span><div><h2>Pricing</h2><p>Choose how tax and money appear.</p></div></div>
+    <div class="form-grid two-col settings-fields">
+      <label><span>Tax rate (%)</span><input type="number" name="tax_rate" min="0" max="100" step="0.01" value="{{ settings.tax_rate }}" required><small>Added to the subtotal.</small></label>
+      <label><span>Currency code</span><input name="currency" minlength="3" maxlength="3" pattern="[A-Za-z]{3}" value="{{ settings.currency }}" required><small>Use a three-letter code, such as INR.</small></label>
+    </div>
+    <div class="section-title section-spaced"><span class="section-number">02</span><div><h2>Business details</h2><p>Shown at the top of saved invoices.</p></div></div>
+    <div class="form-grid business-fields">
+      <label><span>Business name</span><input name="business_name" maxlength="120" value="{{ settings.business_name }}" placeholder="Your business name"></label>
+      <label><span>Address</span><input name="business_address" maxlength="240" value="{{ settings.business_address }}" placeholder="Business address"></label>
+      <label><span>Business phone</span><input name="business_phone" maxlength="80" value="{{ settings.business_phone }}" placeholder="Contact phone"></label>
+    </div>
+    <div class="settings-actions"><a class="button button-quiet" href="{{ url_for('home') }}">Cancel</a><button class="button button-primary" type="submit">Save settings</button></div>
+  </form>
+</section>
+{% endblock %}

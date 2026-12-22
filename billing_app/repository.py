@@ -10,16 +10,21 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from .models import BillingSettings, CatalogEntry, Invoice, InvoiceLine, Product
+from .models import BillingSettings, CartLine, CatalogEntry, Invoice, InvoiceLine, Product
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
+
+
+class DraftConsumedError(RuntimeError):
+    """A browser draft was already saved or discarded by another request."""
 
 
 class BillingRepository:
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, initialize: bool = True) -> None:
         self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.initialize()
+        if initialize:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.initialize()
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=15)
@@ -53,6 +58,7 @@ class BillingRepository:
                     name TEXT NOT NULL,
                     name_key TEXT NOT NULL,
                     unit_price TEXT NOT NULL CHECK (CAST(unit_price AS REAL) > 0),
+                    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
                     UNIQUE(category_key, name_key)
                 );
                 CREATE TABLE IF NOT EXISTS app_settings (
@@ -92,6 +98,19 @@ class BillingRepository:
                     quantity INTEGER NOT NULL CHECK (quantity > 0),
                     line_total TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS draft_carts (
+                    id TEXT PRIMARY KEY,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS draft_lines (
+                    draft_id TEXT NOT NULL REFERENCES draft_carts(id) ON DELETE CASCADE,
+                    product_id INTEGER NOT NULL,
+                    category TEXT NOT NULL,
+                    product_name TEXT NOT NULL,
+                    unit_price TEXT NOT NULL,
+                    quantity INTEGER NOT NULL CHECK (quantity > 0),
+                    PRIMARY KEY(draft_id, product_id)
+                );
                 """
             )
             columns = {
@@ -105,6 +124,11 @@ class BillingRepository:
             ):
                 if name not in columns:
                     connection.execute(f"ALTER TABLE invoices ADD COLUMN {name} {definition}")
+            product_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(products)").fetchall()
+            }
+            if "active" not in product_columns:
+                connection.execute("ALTER TABLE products ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
             used_numbers = connection.execute(
                 "SELECT number FROM invoices WHERE number LIKE 'INV-%'"
             ).fetchall()
@@ -128,7 +152,9 @@ class BillingRepository:
             ).fetchone()
             if row:
                 return False
-            has_products = connection.execute("SELECT 1 FROM products LIMIT 1").fetchone() is not None
+            has_products = connection.execute(
+                "SELECT 1 FROM products WHERE active = 1 LIMIT 1"
+            ).fetchone() is not None
             if not has_products:
                 for entry in entries:
                     self._upsert_product(connection, entry)
@@ -144,12 +170,13 @@ class BillingRepository:
     @classmethod
     def _upsert_product(cls, connection: sqlite3.Connection, entry: CatalogEntry) -> None:
         connection.execute(
-            """INSERT INTO products(category, category_key, name, name_key, unit_price)
-               VALUES (?, ?, ?, ?, ?)
+            """INSERT INTO products(category, category_key, name, name_key, unit_price, active)
+               VALUES (?, ?, ?, ?, ?, 1)
                ON CONFLICT(category_key, name_key) DO UPDATE SET
                    category = excluded.category,
                    name = excluded.name,
-                   unit_price = excluded.unit_price""",
+                   unit_price = excluded.unit_price,
+                   active = 1""",
             (
                 entry.category,
                 cls._key(entry.category),
@@ -162,13 +189,13 @@ class BillingRepository:
     def list_categories(self) -> list[str]:
         with self._connection() as connection:
             rows = connection.execute(
-                "SELECT DISTINCT category FROM products ORDER BY category COLLATE NOCASE"
+                "SELECT DISTINCT category FROM products WHERE active = 1 ORDER BY category COLLATE NOCASE"
             ).fetchall()
         return [row[0] for row in rows]
 
     def list_products(self, category: str | None = None, query: str = "") -> list[Product]:
         sql = "SELECT id, category, name, unit_price FROM products"
-        where: list[str] = []
+        where: list[str] = ["active = 1"]
         values: list[str] = []
         if category:
             where.append("category_key = ?")
@@ -192,18 +219,74 @@ class BillingRepository:
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             if mode == "replace":
-                connection.execute("DELETE FROM products")
+                # Retain tombstones so IDs used by open browser drafts cannot be reused.
+                connection.execute("UPDATE products SET active = 0")
             for entry in entry_list:
                 existed = connection.execute(
-                    "SELECT 1 FROM products WHERE category_key = ? AND name_key = ?",
+                    "SELECT active FROM products WHERE category_key = ? AND name_key = ?",
                     (self._key(entry.category), self._key(entry.name)),
                 ).fetchone()
                 self._upsert_product(connection, entry)
-                if existed:
+                if existed and existed["active"]:
                     updated += 1
                 else:
                     inserted += 1
         return inserted, updated
+
+    def get_draft_lines(self, draft_id: str) -> tuple[CartLine, ...]:
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT product_id, category, product_name, unit_price, quantity
+                   FROM draft_lines WHERE draft_id = ? ORDER BY rowid""",
+                (draft_id,),
+            ).fetchall()
+        return tuple(
+            CartLine(
+                row["product_id"],
+                row["category"],
+                row["product_name"],
+                Decimal(row["unit_price"]),
+                row["quantity"],
+            )
+            for row in rows
+        )
+
+    def save_draft_lines(self, draft_id: str, lines: Iterable[CartLine]) -> None:
+        line_list = list(lines)
+        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """INSERT INTO draft_carts(id, updated_at) VALUES (?, ?)
+                   ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at""",
+                (draft_id, now),
+            )
+            connection.execute("DELETE FROM draft_lines WHERE draft_id = ?", (draft_id,))
+            connection.executemany(
+                """INSERT INTO draft_lines
+                   (draft_id, product_id, category, product_name, unit_price, quantity)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                [
+                    (
+                        draft_id,
+                        line.product_id,
+                        line.category,
+                        line.product_name,
+                        str(line.unit_price),
+                        line.quantity,
+                    )
+                    for line in line_list
+                ],
+            )
+
+    def delete_draft(self, draft_id: str) -> None:
+        with self._connection() as connection:
+            connection.execute("DELETE FROM draft_carts WHERE id = ?", (draft_id,))
+
+    def prune_drafts(self, older_than: str) -> int:
+        with self._connection() as connection:
+            cursor = connection.execute("DELETE FROM draft_carts WHERE updated_at < ?", (older_than,))
+            return cursor.rowcount
 
     def get_settings(self) -> BillingSettings:
         with self._connection() as connection:
@@ -255,9 +338,16 @@ class BillingRepository:
         tax: Decimal,
         grand_total: Decimal,
         settings: BillingSettings,
+        draft_id: str | None = None,
     ) -> Invoice:
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            if draft_id is not None:
+                exists = connection.execute(
+                    "SELECT 1 FROM draft_carts WHERE id = ?", (draft_id,)
+                ).fetchone()
+                if exists is None:
+                    raise DraftConsumedError("This draft has already been saved or expired. Start a new invoice.")
             next_value = connection.execute(
                 "SELECT next_value FROM invoice_counter WHERE id = 1"
             ).fetchone()[0]
@@ -302,6 +392,8 @@ class BillingRepository:
                     for line in lines
                 ],
             )
+            if draft_id is not None:
+                connection.execute("DELETE FROM draft_carts WHERE id = ?", (draft_id,))
         return Invoice(
             invoice_id,
             number,

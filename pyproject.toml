@@ -3,17 +3,18 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "billing-system-desktop"
+name = "billing-system-web"
 version = "1.0.0"
-description = "Local-first Tkinter billing application"
+description = "Multi-shop retail billing web application"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["Flask>=3.0,<4", "waitress>=3.0,<4"]
 
 [project.scripts]
-billing-system = "billing_app.ui:run"
+billing-system = "billing_app.web:run"
 
 [project.optional-dependencies]
 excel = ["openpyxl>=3.1", "xlrd>=2.0"]
+deploy = ["gunicorn>=23,<24"]
 
 [tool.ruff]
 target-version = "py312"
@@ -21,3 +22,6 @@ line-length = 100
 
 [tool.setuptools]
 packages = ["billing_app"]
+
+[tool.setuptools.package-data]
+billing_app = ["templates/*.html", "static/*.css", "static/*.js"]

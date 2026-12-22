@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Billing System{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('home') }}" aria-label="Billing System home">
+      <span class="brand-mark" aria-hidden="true">B</span>
+      <span><strong>Billing</strong><small>WORKSPACE</small></span>
+    </a>
+    {% if session.get('shop_id') %}
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="{{ url_for('home') }}" class="{% if request.endpoint == 'home' %}active{% endif %}">New invoice</a>
+      <a href="{{ url_for('history') }}" class="{% if request.endpoint in ('history', 'invoice_detail', 'export_invoice') %}active{% endif %}">History</a>
+      <a href="{{ url_for('catalog_import') }}" class="{% if request.endpoint and request.endpoint.startswith('catalog_import') %}active{% endif %}">Catalog</a>
+      <a href="{{ url_for('settings') }}" class="{% if request.endpoint == 'settings' %}active{% endif %}">Settings</a>
+    </nav>
+    <span class="shop-chip">{{ shop.name if shop is defined else 'Retail shop' }}</span>
+    <form class="header-backup" method="post" action="{{ url_for('backup_database') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-quiet" type="submit"><span aria-hidden="true">↓</span> Backup</button>
+    </form>
+    <form class="header-logout" method="post" action="{{ url_for('shop_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-quiet" type="submit">Sign out</button></form>
+    {% elif session.get('admin_authenticated') %}
+    <nav class="main-nav admin-main-nav"><a href="{{ url_for('admin_home') }}" class="active">Shop access</a></nav>
+    <form class="header-logout" method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-quiet" type="submit">Admin sign out</button></form>
+    {% else %}
+    <nav class="main-nav"><a href="{{ url_for('shop_login') }}" class="{% if request.endpoint == 'shop_login' %}active{% endif %}">Shop login</a><a href="{{ url_for('admin_login') }}" class="{% if request.endpoint == 'admin_login' %}active{% endif %}">Admin</a></nav>
+    {% endif %}
+    <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch color theme">
+      <span class="theme-icon" aria-hidden="true">◐</span><span class="theme-label">Theme</span>
+    </button>
+  </header>
+
+  <main class="page-shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <section class="flash-stack" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}"><span>{{ message }}</span><button type="button" class="flash-close" aria-label="Dismiss">×</button></div>
+          {% endfor %}
+        </section>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="app-footer"><span>Billing System</span><span>Local workspace · Data stays on this computer</span></footer>
+</body>
+</html>

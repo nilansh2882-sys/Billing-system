@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Shop login · Billing{% endblock %}
+{% block content %}
+<section class="auth-layout">
+  <div class="auth-intro"><p class="eyebrow">RETAIL WORKSPACE</p><h1>Welcome back.</h1><p>Use the private shop key supplied by your administrator to open your billing workspace.</p><div class="auth-points"><span><i>01</i> Your catalog and invoices stay in your shop database.</span><span><i>02</i> Keys can be rotated or revoked by an administrator.</span></div></div>
+  <section class="card auth-card">
+    <div class="auth-card-heading"><span class="auth-icon">⌁</span><div><p class="eyebrow">SHOP ACCESS</p><h2>Sign in to your shop</h2></div></div>
+    <form method="post" action="{{ url_for('shop_login_submit') }}" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label><span>Shop access key</span><input type="password" name="shop_key" autocomplete="current-password" placeholder="Paste your shop key" required autofocus></label>
+      <button class="button button-primary button-wide" type="submit">Open shop workspace <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="auth-footnote">Only keys activated in the admin panel can sign in.</p>
+    <a class="auth-alt-link" href="{{ url_for('admin_login') }}">Administrator? Sign in to the admin panel</a>
+  </section>
+</section>
+{% endblock %}

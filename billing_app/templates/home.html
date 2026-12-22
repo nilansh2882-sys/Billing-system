@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}New invoice · Billing{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">SALES WORKSPACE</p>
+    <h1>Create invoice</h1>
+    <p class="muted">Build a clean, itemized bill and save it to your local history.</p>
+  </div>
+  <form method="post" action="{{ url_for('clear_cart') }}" data-confirm="Start a fresh invoice and clear this draft?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-quiet" type="submit">New draft</button>
+  </form>
+</section>
+
+<div class="workspace-grid">
+  <section class="card catalog-card">
+    <div class="card-heading">
+      <div><p class="eyebrow">PRODUCTS</p><h2>Add items</h2></div>
+      <span class="count-pill">{{ products|length }} found</span>
+    </div>
+    <form class="catalog-filters" method="get" action="{{ url_for('home') }}">
+      <label class="field-label" for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">All categories</option>
+        {% for item in categories %}<option value="{{ item }}" {% if category == item %}selected{% endif %}>{{ item|title }}</option>{% endfor %}
+      </select>
+      <label class="field-label" for="product-search">Search products</label>
+      <div class="search-field"><span aria-hidden="true">⌕</span><input id="product-search" type="search" name="q" value="{{ query }}" placeholder="Name or keyword"><button type="submit">Search</button></div>
+    </form>
+
+    <div class="product-list">
+      {% for product in products %}
+      <article class="product-row">
+        <div class="product-copy"><strong>{{ product.name }}</strong><small>{{ product.category|title }}</small></div>
+        <div class="product-add">
+          <span class="price">{{ product.unit_price|money(settings.currency) }}</span>
+          <form method="post" action="{{ url_for('add_item') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="product_id" value="{{ product.id }}">
+            <input type="hidden" name="category" value="{{ category }}">
+            <input type="hidden" name="q" value="{{ query }}">
+            <label class="sr-only" for="quantity-{{ product.id }}">Quantity for {{ product.name }}</label>
+            <input class="qty-input" id="quantity-{{ product.id }}" name="quantity" type="number" value="1" min="1" max="999999" inputmode="numeric">
+            <button class="icon-add" type="submit" aria-label="Add {{ product.name }}">+</button>
+          </form>
+        </div>
+      </article>
+      {% else %}
+      <div class="empty-state compact"><span class="empty-icon">⌕</span><strong>No products found</strong><p>Try another search or category.</p></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card invoice-card">
+    <div class="card-heading">
+      <div><p class="eyebrow">CURRENT DRAFT</p><h2>Invoice items</h2></div>
+      <span class="count-pill">{{ cart|length }} lines</span>
+    </div>
+    {% if cart %}
+    <div class="table-wrap">
+      <table class="data-table cart-table">
+        <thead><tr><th>Item</th><th class="number-cell">Unit price</th><th>Quantity</th><th class="number-cell">Total</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        {% for line in cart %}
+          <tr>
+            <td><strong>{{ line.product_name }}</strong><small class="table-subtitle">{{ line.category|title }}</small></td>
+            <td class="number-cell">{{ line.unit_price|money(settings.currency) }}</td>
+            <td>
+              <form class="inline-form" method="post" action="{{ url_for('update_item') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="product_id" value="{{ line.product_id }}">
+                <label class="sr-only" for="cart-quantity-{{ line.product_id }}">Quantity for {{ line.product_name }}</label>
+                <input class="qty-input" id="cart-quantity-{{ line.product_id }}" name="quantity" type="number" value="{{ line.quantity }}" min="1" max="999999" inputmode="numeric">
+                <button class="button button-small" type="submit">Update</button>
+              </form>
+            </td>
+            <td class="number-cell strong">{{ line.line_total|money(settings.currency) }}</td>
+            <td>
+              <form method="post" action="{{ url_for('remove_item') }}" data-confirm="Remove {{ line.product_name }} from this draft?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="product_id" value="{{ line.product_id }}">
+                <button class="icon-button danger-text" type="submit" aria-label="Remove {{ line.product_name }}">×</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="invoice-bottom">
+      <form class="customer-form" method="post" action="{{ url_for('save_invoice') }}" data-single-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="section-title"><span class="section-number">01</span><div><h3>Customer details</h3><p>Optional information for the invoice</p></div></div>
+        <div class="form-grid two-col">
+          <label><span>Name</span><input name="customer_name" maxlength="120" placeholder="Customer name"></label>
+          <label><span>Phone</span><input name="customer_phone" maxlength="80" type="tel" placeholder="Phone number"></label>
+        </div>
+        <div class="totals-block">
+          <div><span>Subtotal</span><strong>{{ subtotal|money(settings.currency) }}</strong></div>
+          <div><span>Tax <small>({{ settings.tax_rate }}%)</small></span><strong>{{ tax|money(settings.currency) }}</strong></div>
+          <div class="grand-total"><span>Grand total</span><strong>{{ grand_total|money(settings.currency) }}</strong></div>
+        </div>
+        <button class="button button-primary button-wide" type="submit"><span>Save invoice</span><span aria-hidden="true">→</span></button>
+        <p class="save-note">A unique invoice number is assigned when saved.</p>
+      </form>
+    </div>
+    {% else %}
+    <div class="empty-state cart-empty"><span class="empty-icon">＋</span><strong>Your invoice is empty</strong><p>Add products from the catalog to start a bill.</p></div>
+    <div class="totals-block totals-empty">
+      <div><span>Subtotal</span><strong>{{ subtotal|money(settings.currency) }}</strong></div>
+      <div><span>Tax <small>({{ settings.tax_rate }}%)</small></span><strong>{{ tax|money(settings.currency) }}</strong></div>
+      <div class="grand-total"><span>Grand total</span><strong>{{ grand_total|money(settings.currency) }}</strong></div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

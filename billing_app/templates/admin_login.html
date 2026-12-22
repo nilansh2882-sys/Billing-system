@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Admin sign in · Billing{% endblock %}
+{% block content %}
+<section class="auth-layout admin-auth-layout">
+  <div class="auth-intro"><p class="eyebrow">ACCESS MANAGEMENT</p><h1>Admin panel.</h1><p>Create shop access keys, review their status, and revoke access when needed.</p><div class="auth-points"><span><i>01</i> Admin records contain shop access metadata only.</span><span><i>02</i> Shop catalogs and invoices live in separate databases.</span></div></div>
+  <section class="card auth-card">
+    <div class="auth-card-heading"><span class="auth-icon admin-icon">◈</span><div><p class="eyebrow">ADMIN ACCESS</p><h2>Sign in</h2></div></div>
+    <form method="post" action="{{ url_for('admin_login_submit') }}" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label><span>Admin password</span><input type="password" name="password" autocomplete="current-password" placeholder="Enter admin password" required autofocus></label>
+      <button class="button button-primary button-wide" type="submit">Open admin panel <span aria-hidden="true">→</span></button>
+    </form>
+    <a class="auth-alt-link" href="{{ url_for('shop_login') }}">Retail shop? Sign in with your shop key</a>
+  </section>
+</section>
+{% endblock %}

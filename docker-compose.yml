@@ -1,0 +1,34 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BILLING_DATA_DIR: /data
+      BILLING_SECURE_COOKIES: "1"
+      BILLING_TRUST_PROXY: "1"
+    volumes:
+      - billing-data:/data
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      BILLING_DOMAIN: ${BILLING_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  billing-data:
+  caddy-data:
+  caddy-config:

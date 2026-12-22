@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.number }} · Billing{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">SAVED INVOICE</p><h1>{{ invoice.number }}</h1><p class="muted">{{ invoice.created_at|pretty_date }}</p></div>
+  <div class="heading-actions"><a class="button button-quiet" href="{{ url_for('history') }}">Back to history</a><a class="button button-primary" href="{{ url_for('export_invoice', invoice_id=invoice.id) }}">Download text <span aria-hidden="true">↓</span></a></div>
+</section>
+<section class="invoice-detail-grid">
+  <article class="card invoice-detail-card">
+    <div class="invoice-paper-head"><div><p class="eyebrow">{{ invoice.business_name or 'INVOICE' }}</p>{% if invoice.business_address %}<p>{{ invoice.business_address }}</p>{% endif %}{% if invoice.business_phone %}<p>{{ invoice.business_phone }}</p>{% endif %}</div><div class="invoice-number-chip">{{ invoice.number }}</div></div>
+    <div class="invoice-customer"><div><small>BILLED TO</small><strong>{{ invoice.customer_name or 'Walk-in customer' }}</strong>{% if invoice.customer_phone %}<span>{{ invoice.customer_phone }}</span>{% endif %}</div><div><small>DATE</small><strong>{{ invoice.created_at|pretty_date }}</strong></div></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>Product</th><th>Category</th><th class="number-cell">Unit price</th><th class="number-cell">Qty</th><th class="number-cell">Total</th></tr></thead><tbody>
+      {% for line in invoice.lines %}<tr><td class="strong">{{ line.product_name }}</td><td>{{ line.category|title }}</td><td class="number-cell">{{ line.unit_price|money(invoice.currency) }}</td><td class="number-cell">{{ line.quantity }}</td><td class="number-cell strong">{{ line.line_total|money(invoice.currency) }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="totals-block detail-totals"><div><span>Subtotal</span><strong>{{ invoice.subtotal|money(invoice.currency) }}</strong></div><div><span>Tax ({{ invoice.tax_rate }}%)</span><strong>{{ invoice.tax|money(invoice.currency) }}</strong></div><div class="grand-total"><span>Grand total</span><strong>{{ invoice.grand_total|money(invoice.currency) }}</strong></div></div>
+  </article>
+  <aside class="card invoice-note-card"><span class="status-dot"></span><h2>Saved to your shop</h2><p>This invoice and its item prices are stored in your shop’s billing history. You can download another text copy at any time.</p><a href="{{ url_for('export_invoice', invoice_id=invoice.id) }}" class="button button-secondary button-wide">Download invoice</a></aside>
+</section>
+{% endblock %}

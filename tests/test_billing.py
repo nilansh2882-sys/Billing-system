@@ -168,7 +168,7 @@ class BillingTests(unittest.TestCase):
             names = {row[1] for row in connection.execute("PRAGMA table_info(invoices)")}
             version = connection.execute("PRAGMA user_version").fetchone()[0]
         self.assertTrue({"currency", "business_name", "business_address", "business_phone"} <= names)
-        self.assertEqual(version, 2)
+        self.assertEqual(version, 4)
         self.assertEqual(migrated.list_categories(), [])
         next_invoice = migrated.save_invoice(
             created_at=datetime.now().astimezone(),
@@ -182,6 +182,39 @@ class BillingTests(unittest.TestCase):
             settings=BillingSettings(),
         )
         self.assertEqual(next_invoice.number, "INV-0008")
+
+    def test_browser_draft_isolated_and_survives_catalog_replace(self) -> None:
+        first = self.service.products("main")[0]
+        self.service.add_item(first.id, 2)
+        self.repository.save_draft_lines("browser-a", self.service.cart)
+        self.assertEqual(self.repository.get_draft_lines("browser-b"), ())
+        self.repository.apply_catalog([CatalogEntry("new", "item", Decimal("8.00"))], "replace")
+        draft = self.repository.get_draft_lines("browser-a")
+        self.assertEqual(draft[0].product_name, first.name)
+        self.assertEqual(draft[0].unit_price, first.unit_price)
+        self.assertNotEqual(self.repository.list_products()[0].id, first.id)
+
+    def test_previous_desktop_database_keeps_its_catalog(self) -> None:
+        import sqlite3
+
+        legacy_path = Path(self.temp.name) / "desktop.sqlite3"
+        with closing(sqlite3.connect(legacy_path)) as connection:
+            with connection:
+                connection.executescript(
+                    """
+                    CREATE TABLE products (
+                        id INTEGER PRIMARY KEY, category TEXT NOT NULL, category_key TEXT NOT NULL,
+                        name TEXT NOT NULL, name_key TEXT NOT NULL, unit_price TEXT NOT NULL,
+                        UNIQUE(category_key, name_key)
+                    );
+                    INSERT INTO products VALUES (1, 'custom', 'custom', 'part', 'part', '7.25');
+                    PRAGMA user_version = 2;
+                    """
+                )
+        legacy = BillingRepository(legacy_path)
+        BillingService(legacy)
+        products = legacy.list_products()
+        self.assertEqual([(item.category, item.name, item.unit_price) for item in products], [("custom", "part", Decimal("7.25"))])
 
 
 if __name__ == "__main__":

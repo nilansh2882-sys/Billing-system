@@ -75,15 +75,35 @@ class ImportResult:
 
 
 class BillingService:
-    def __init__(self, repository: BillingRepository) -> None:
+    def __init__(self, repository: BillingRepository, *, seed_catalog: bool = True) -> None:
         self.repository = repository
-        self.repository.seed_catalog_once(DEFAULT_CATALOG)
+        if seed_catalog:
+            self.repository.seed_catalog_once(DEFAULT_CATALOG)
         self.settings = repository.get_settings()
         self._cart: dict[int, CartLine] = {}
 
     @property
     def cart(self) -> tuple[CartLine, ...]:
         return tuple(self._cart.values())
+
+    def restore_cart(self, lines: Iterable[CartLine]) -> None:
+        """Load a server-stored draft while preserving its quoted item prices."""
+        restored: dict[int, CartLine] = {}
+        for line in lines:
+            quantity = self._validate_quantity(line.quantity)
+            if isinstance(line.product_id, bool) or not isinstance(line.product_id, int) or line.product_id <= 0:
+                raise ValidationError("Draft contains an invalid product identifier.")
+            category = _clean_text(line.category, "Category", 120)
+            product_name = _clean_text(line.product_name, "Product", 160)
+            unit_price = money(line.unit_price)
+            if not category or not product_name or unit_price <= 0:
+                raise ValidationError("Draft contains an invalid product row.")
+            if line.product_id in restored:
+                raise ValidationError("Draft contains a duplicate product row.")
+            restored[line.product_id] = CartLine(
+                line.product_id, category, product_name, unit_price, quantity
+            )
+        self._cart = restored
 
     def categories(self) -> list[str]:
         return self.repository.list_categories()
@@ -162,7 +182,13 @@ class BillingService:
         self.repository.save_settings(cleaned)
         self.settings = cleaned
 
-    def save_invoice(self, customer_name: str = "", customer_phone: str = "") -> Invoice:
+    def save_invoice(
+        self,
+        customer_name: str = "",
+        customer_phone: str = "",
+        *,
+        draft_id: str | None = None,
+    ) -> Invoice:
         if not self._cart:
             raise ValidationError("Add at least one item before saving the invoice.")
         customer_name = _clean_text(customer_name, "Customer name", 120)
@@ -188,6 +214,7 @@ class BillingService:
             tax=tax,
             grand_total=grand_total,
             settings=self.settings,
+            draft_id=draft_id,
         )
 
     def search_invoices(self, query: str = "") -> list[Invoice]:

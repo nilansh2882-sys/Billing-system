@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Invoice history · Billing{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">RECORDS</p><h1>Invoice history</h1><p class="muted">Search and reopen saved invoices.</p></div>
+  <a class="button button-primary" href="{{ url_for('home') }}">Create invoice <span aria-hidden="true">→</span></a>
+</section>
+<section class="card history-card">
+  <form class="history-search" method="get" action="{{ url_for('history') }}">
+    <div class="search-field"><span aria-hidden="true">⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Invoice number, customer, or phone"><button type="submit">Search</button></div>
+    {% if query %}<a class="button button-quiet" href="{{ url_for('history') }}">Clear</a>{% endif %}
+  </form>
+  {% if invoices %}
+  <div class="table-wrap"><table class="data-table history-table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="number-cell">Total</th><th></th></tr></thead><tbody>
+  {% for invoice in invoices %}<tr>
+    <td><a class="invoice-link" href="{{ url_for('invoice_detail', invoice_id=invoice.id) }}">{{ invoice.number }}</a></td>
+    <td>{{ invoice.created_at|pretty_date }}</td><td>{{ invoice.customer_name or '—' }}</td>
+    <td class="number-cell strong">{{ invoice.grand_total|money(invoice.currency) }}</td>
+    <td><a class="table-action" href="{{ url_for('invoice_detail', invoice_id=invoice.id) }}">View <span aria-hidden="true">→</span></a></td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="empty-state"><span class="empty-icon">▤</span><strong>No invoices found</strong><p>{% if query %}Try a different search.{% else %}Saved invoices will appear here.{% endif %}</p></div>{% endif %}
+</section>
+{% endblock %}
